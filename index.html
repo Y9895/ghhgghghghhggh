@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VR World Gyro Demo</title>
+<style>
+    body { margin: 0; overflow: hidden; background: #000; }
+    #enterBtn {
+        position: absolute; top: 50%; left: 50%;
+        transform: translate(-50%, -50%);
+        background: #00aaff; color:white;
+        padding: 20px 40px; font-size: 24px;
+        border-radius: 12px; border: none;
+    }
+</style>
+</head>
+<body>
+
+<button id="enterBtn">ENTER VR</button>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.154.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.154.0/examples/js/effects/StereoEffect.js"></script>
+
+<script>
+/* --------------------- BASIC SCENE ------------------- */
+let scene = new THREE.Scene();
+let camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+camera.position.set(0, 1.5, 5);
+
+let renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(window.innerWidth, window.innerHeight);
+document.body.appendChild(renderer.domElement);
+
+let effect = new THREE.StereoEffect(renderer);
+effect.setSize(window.innerWidth, window.innerHeight);
+
+/* --------------------- LIGHTING ---------------------- */
+let ambient = new THREE.AmbientLight(0xffffff, 0.6);
+scene.add(ambient);
+
+let sun = new THREE.DirectionalLight(0xffffff, 1);
+sun.position.set(10, 10, 5);
+scene.add(sun);
+
+/* --------------------- GROUND ----------------------- */
+let ground = new THREE.Mesh(
+    new THREE.PlaneGeometry(200, 200),
+    new THREE.MeshPhongMaterial({ color: 0x2288ff })
+);
+ground.rotation.x = -Math.PI / 2;
+scene.add(ground);
+
+/* --------------------- OBJECTS ---------------------- */
+
+// Rotating cubes
+let cubes = [];
+for (let i = 0; i < 10; i++) {
+    let cube = new THREE.Mesh(
+        new THREE.BoxGeometry(1, 1, 1),
+        new THREE.MeshPhongMaterial({ color: Math.random() * 0xffffff })
+    );
+    cube.position.set((Math.random() - 0.5) * 20, 1, (Math.random() - 0.5) * 20);
+    scene.add(cube);
+    cubes.push(cube);
+}
+
+// Moving spheres
+let spheres = [];
+for (let i = 0; i < 10; i++) {
+    let sph = new THREE.Mesh(
+        new THREE.SphereGeometry(0.5, 32, 32),
+        new THREE.MeshPhongMaterial({ color: Math.random() * 0xffffff })
+    );
+    sph.position.set((Math.random() - 0.5) * 20, 1, (Math.random() - 0.5) * 20);
+    scene.add(sph);
+    spheres.push(sph);
+}
+
+/* --------------------- GYROSCOPE -------------------- */
+let alpha = 0, beta = 0, gamma = 0;
+
+function handleOrientation(e) {
+    alpha = e.alpha ? THREE.MathUtils.degToRad(e.alpha) : 0;
+    beta = e.beta ? THREE.MathUtils.degToRad(e.beta) : 0;
+    gamma = e.gamma ? THREE.MathUtils.degToRad(e.gamma) : 0;
+
+    camera.rotation.set(beta, alpha, -gamma);
+}
+
+/* --------------------- ENABLE GYRO ------------------- */
+document.getElementById("enterBtn").onclick = async () => {
+    if (typeof DeviceOrientationEvent.requestPermission === "function") {
+        let permission = await DeviceOrientationEvent.requestPermission();
+        if (permission !== "granted") {
+            alert("Gyro not allowed");
+            return;
+        }
+    }
+
+    window.addEventListener("deviceorientation", handleOrientation);
+    document.getElementById("enterBtn").style.display = "none";
+};
+
+/* --------------------- ANIMATION -------------------- */
+function animate() {
+    requestAnimationFrame(animate);
+
+    cubes.forEach(c => {
+        c.rotation.x += 0.01;
+        c.rotation.y += 0.02;
+    });
+
+    spheres.forEach((s, i) => {
+        s.position.y = 1 + Math.sin(Date.now() * 0.002 + i) * 0.5;
+    });
+
+    effect.render(scene, camera);
+}
+
+animate();
+
+/* --------------------- RESIZE HANDLER ---------------- */
+window.addEventListener("resize", () => {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    effect.setSize(window.innerWidth, window.innerHeight);
+});
+</script>
+
+</body>
+</html>
